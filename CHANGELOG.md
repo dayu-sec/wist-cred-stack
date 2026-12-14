@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.12-alpha] - 2026-12-14
+
+### 跟版：cred 0.9.0-alpha（接入脚本写 roles + 只读 peer 信息）
+
+- `CRED_IMAGE_TAG` → `v0.9.0-alpha`；`CRED_WEB_IMAGE_TAG` 不变（`v0.6.2-alpha`）。
+- 接入脚本现在会把 `--roles` 落到 `cred.toml`，开开放面不必再开一张券重跑。
+- 新增 `GET /enroll/{token}/peer`（券授权、不消耗）：接入前可直接核对收数地址 / 角色。
+- 配置项与网络不变；升级只需 `gops sys localize` + `gops run start`。
+
 ## [0.6.11-alpha] - 2026-11-07
 
 ### 跟版：cred 0.8.2-alpha + cred-web 0.6.2-alpha（推送失败的错误形状）
