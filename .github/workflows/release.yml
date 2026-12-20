@@ -8,9 +8,9 @@ permissions:
   contents: read
 
 # 结构对齐 `wist-ingest-stack` 的 release.yml（可发布性检查 + 打部署包 + 可选 COS）：
-# 本栈同样**不含二进制** —— 两个镜像都由 `wist-cred` / `wist-cred-web` 各自的流水线推送
-# （示例验证方是 `wist-cred` 的同包 `-example` tag，也在那边产出），
-# 所以没有「预编译件按 triple 追加进包」那两步。
+# 业务镜像都由 `wist-cred` / `wist-cred-web` 各自的流水线推送（示例验证方是 `wist-cred`
+# 的同包 `-example` tag，也在那边产出）；**但 `wist-pki` CLI 随包发**（三个平台的预编译件
+# 由 wist-pki 的 GitHub Release 提供，打进 `bin/<triple>/wist-pki`），现场无需装 Rust。
 jobs:
   # 发布前必须先能「装得起来」：compose 能渲染 + 脚本能过 shellcheck + 回归测试通过。
   verify:
@@ -32,11 +32,17 @@ jobs:
           ./dev/lint.sh
 
       # 栈脚本的密钥/证书生成固化在 `wist-pki` CLI（不在本仓构建）。
-      # 回归测试需要它；固定 crates.io 版本，保证可复现。
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install wist-pki CLI
-        run: cargo install wist-pki --version 0.2.0
+      # 回归测试用将随包发出的同一份预编译件（固定版本，保证可复现）。
+      - name: Stage wist-pki CLI
+        env:
+          WIST_PKI_VERSION: "0.2.1"
+        run: |
+          set -eu
+          triple="x86_64-unknown-linux-musl"
+          mkdir -p "bin/${triple}"
+          curl -fsSL "https://github.com/dayu-sec/wist-pki/releases/download/v${WIST_PKI_VERSION}/wist-pki-v${WIST_PKI_VERSION}-${triple}.tar.gz" \
+            | tar -xz -C "bin/${triple}"
+          chmod 755 "bin/${triple}/wist-pki"
 
       # 栈脚本的回归测试（目前是「页面口令有没有来源」那条不变式；需要 docker 的用例会自己跳过）。
       - name: Run shell regression tests
@@ -63,6 +69,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # `wist-pki` 预编译件按 triple 打进同一个包（脚本按 `bin/<triple>/wist-pki` 查找），
+      # 现场无需在部署机装 Rust / cargo install。
+      - name: Stage wist-pki binaries
+        env:
+          WIST_PKI_VERSION: "0.2.1"
+        run: |
+          set -eu
+          rm -rf stage
+          for triple in x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin; do
+            mkdir -p "stage/bin/${triple}"
+            curl -fsSL "https://github.com/dayu-sec/wist-pki/releases/download/v${WIST_PKI_VERSION}/wist-pki-v${WIST_PKI_VERSION}-${triple}.tar.gz" \
+              | tar -xz -C "stage/bin/${triple}"
+            chmod 755 "stage/bin/${triple}/wist-pki"
+          done
+          count=$(ls -1 stage/bin | wc -l | tr -d ' ')
+          [ "${count}" -ge 3 ] || { echo "::error::wist-pki 只准备出 ${count} 个平台"; exit 1; }
+          find stage -type f -exec ls -lh {} \;
+
       - name: Build tarball
         run: |
           set -eu
@@ -72,9 +96,13 @@ jobs:
           git archive \
             --format=tar \
             HEAD -- . ':(exclude).github' > "${bundle}.tar"
+          # 预编译件不在 git 里（`git archive` 只收跟踪内容），在**未压缩**的 tar 上追加。
+          tar -rf "${bundle}.tar" -C stage bin
           gzip -9 "${bundle}.tar"
           echo "包内关键文件："
           tar -tzf "${bundle}.tar.gz" | grep -E "sys/.*vars\.yml|sys/sys_model\.yml|sys/docker-compose\.yml"
+          echo "包内 wist-pki："
+          tar -tzf "${bundle}.tar.gz" | grep -E '^bin/.*/wist-pki$'
           ls -lh "${bundle}.tar.gz"
 
       - uses: actions/upload-artifact@v7

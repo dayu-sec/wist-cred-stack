@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.2-alpha] - 2026-12-20
+
+### 打包
+
+- 部署包内置 `wist-pki` 预编译件：`bin/<triple>/wist-pki`（`v0.2.1`，覆盖
+  `x86_64-unknown-linux-musl` / `aarch64-unknown-linux-musl` / `aarch64-apple-darwin`），
+  现场执行 `scripts/init-cred.sh` / `gen-pki.sh` / 轮换脚本时无需先装 Rust 或 `cargo install`。
+- CI Verify 回归测试也改用同一份下载的 `wist-pki` 资产（不再 `cargo install`）。
+
 ## [0.7.1-alpha] - 2026-12-20
 
 ### 跟版：cred 0.10.1-alpha（修复 clippy 门禁失败）
