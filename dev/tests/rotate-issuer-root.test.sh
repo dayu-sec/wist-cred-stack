@@ -90,6 +90,27 @@ class Handler(BaseHTTPRequestHandler):
             )
         if self.headers.get("authorization") != "Bearer test-only":
             return self._send(401, {"error": {"code": "unauthorized", "message": "bad password"}})
+        if self.path == "/api/v1/issuer-keys/roots":
+            req = json.loads(body or "{}")
+            if os.environ.get("MOCK_MODE") == "timeout":
+                return self._send(
+                    409,
+                    {"error": {"code": "root_exists", "message": "issuer root already exists"}},
+                )
+            kid = req.get("kid", "root-auto")
+            return self._send(
+                201,
+                {
+                    "added": True,
+                    "kid": kid,
+                    "generation": 2,
+                    "roots": ["ecdsa-p384-sha384:" + "ab" * 97, "ecdsa-p384-sha384:" + "cd" * 97],
+                    "public_key_line": "ecdsa-p384-sha384:" + "cd" * 97,
+                    "root_kids": ["root-1", kid],
+                    "root_rotation_pending": kid,
+                    "root_rotation_phase": "preparing",
+                },
+            )
         if self.path != "/api/v1/issuer-keys/rotate-root":
             return self._send(404, {"error": {"code": "not_found", "message": "no route"}})
         req = json.loads(body or "{}")
@@ -171,6 +192,24 @@ out="$(run_rotate --base-url "http://127.0.0.1:${LAST_PORT}" --kid 'Bad Kid' 2>&
 grep -q 'kid 不合法' <<<"${out}" && ok "提示 kid 不合法" || no "缺少提示"
 after="$(wc -l < "${LAST_LOG}" | tr -d ' ')"
 [[ "${before}" == "${after}" ]] && ok "未发出请求" || no "非法 kid 仍发出请求"
+
+echo "④ --add-only：只调加 root 接口，不需要 timeout、不调用 rotate-root"
+start_server ok
+out="$(run_rotate --add-only --base-url "http://127.0.0.1:${LAST_PORT}" --kid root-2 2>&1)"; rc=$?
+[[ ${rc} -eq 0 ]] && ok "退出码 0" || no "应当成功，实际 ${rc}：${out}"
+grep -q 'kid=root-2' <<<"${out}" && ok "输出新 kid" || no "输出缺少 kid"
+grep -q 'generation=2' <<<"${out}" && ok "输出 generation" || no "输出缺少 generation"
+grep -q 'phase=preparing' <<<"${out}" && ok "输出 phase" || no "输出缺少 phase"
+grep -q 'POST /api/v1/issuer-keys/roots .*auth=Bearer test-only' "${LAST_LOG}" \
+  && ok "调用加 root 接口且带口令" || no "请求未走 /issuer-keys/roots"
+grep -q '"kid":"root-2"' "${LAST_LOG}" && ok "请求带 kid" || no "请求缺 kid"
+grep -q 'timeout_seconds' "${LAST_LOG}" && no "add-only 不应带 timeout_seconds" || ok "请求不含 timeout_seconds"
+grep -q '/rotate-root' "${LAST_LOG}" && no "add-only 不应调用 rotate-root" || ok "未调用 rotate-root"
+
+start_server timeout
+out="$(run_rotate --add-only --base-url "http://127.0.0.1:${LAST_PORT}" 2>&1)"; rc=$?
+[[ ${rc} -ne 0 ]] && ok "add-only 失败退出码 ${rc}" || no "应失败"
+grep -q 'root_exists' <<<"${out}" && ok "带出错误码" || no "缺少错误码：${out}"
 
 echo
 printf '通过 %d，失败 %d\n' "${pass}" "${fail}"

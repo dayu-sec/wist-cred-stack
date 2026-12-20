@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# 自动轮换 issuer root（薄壳：生成新 root / keyset 双签 / 等 peer 确认 / 收缩到新 root
+# 轮换/增加 issuer root（薄壳：生成新 root / keyset 双签 / 等 peer 确认 / 收缩到新 root
 # 全部固化在 cred 的 Rust 接口；验证方通过 keyset 的 roots 元数据自动采纳新 root）。
 #
 # 用法：
 #   scripts/rotate-issuer-root.sh [--kid KID] [--base-url URL] [--timeout SECONDS] [--insecure]
+#   scripts/rotate-issuer-root.sh --add-only [--kid KID] [--base-url URL] [--insecure]
 #
-# 调用：POST /api/v1/issuer-keys/rotate-root
-#   先校验所有带 endpoint 的 peer 都报告 root_rotation=true；
-#   超时会保留 pending，重试同一命令会从断点继续（不会重复生成 root）。
+# 两种模式：
+#   --add-only  只增加新 root（POST /api/v1/issuer-keys/roots）：生成新 root + 旧/新双签 keyset，
+#               不检查 peer、不等确认；旧 root 仍在，现有验证方不受影响。
+#   默认（不带）一键轮换（POST /api/v1/issuer-keys/rotate-root）：会先加新 root，再等依赖 keyset
+#               的认证系统确认新 generation 后收缩到只信新 root；不可达/未确认时保留 pending（双 root
+#               状态），重试同一命令会从断点继续（不会重复生成 root）。
 #
 # 地址：--base-url / CRED_BASE_URL → WEB_DOMAIN + WEB_HOST_PORT（环境或 .env）→ nginx.value.json
 # 口令：CRED_ADMIN_PASSWORD → `gops sec get --show cred_web_password`
@@ -20,6 +24,7 @@ BASE_URL="${CRED_BASE_URL:-}"
 KID=""
 TIMEOUT=180
 INSECURE="${CRED_INSECURE:-0}"
+ADD_ONLY=0
 
 die() { echo "错误：$*" >&2; exit 1; }
 
@@ -28,8 +33,9 @@ while (($#)); do
     --base-url) (($# >= 2)) || die "--base-url 需要参数"; BASE_URL="$2"; shift 2 ;;
     --kid) (($# >= 2)) || die "--kid 需要参数"; KID="$2"; shift 2 ;;
     --timeout) (($# >= 2)) || die "--timeout 需要参数"; TIMEOUT="$2"; shift 2 ;;
+    --add-only) ADD_ONLY=1; shift ;;
     --insecure) INSECURE=1; shift ;;
-    -h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "未知参数：$1（--help 查看用法）" ;;
   esac
 done
@@ -85,27 +91,47 @@ json_number() {
   sed -n "s/.*\"${1}\"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p" "${BODY_FILE}" | tail -n 1
 }
 
-payload="{\"timeout_seconds\":${TIMEOUT}"
-if [[ -n "${KID}" ]]; then
-  [[ "${KID}" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || die "kid 不合法：${KID}"
-  payload="${payload},\"kid\":\"${KID}\""
+if [[ "${ADD_ONLY}" == "1" ]]; then
+  payload="{}"
+  if [[ -n "${KID}" ]]; then
+    [[ "${KID}" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || die "kid 不合法：${KID}"
+    payload="{\"kid\":\"${KID}\"}"
+  fi
+  endpoint="${BASE_URL}/api/v1/issuer-keys/roots"
+else
+  payload="{\"timeout_seconds\":${TIMEOUT}}"
+  if [[ -n "${KID}" ]]; then
+    [[ "${KID}" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || die "kid 不合法：${KID}"
+    payload="${payload%\}},\"kid\":\"${KID}\"}"
+  fi
+  endpoint="${BASE_URL}/api/v1/issuer-keys/rotate-root"
 fi
-payload="${payload}}"
 
 args=(-sS -o "${BODY_FILE}" -w '%{http_code}' -X POST
-  "${BASE_URL}/api/v1/issuer-keys/rotate-root"
+  "${endpoint}"
   -H "Authorization: Bearer ${ADMIN_PASSWORD}"
   -H 'content-type: application/json' -d "${payload}")
 if [[ "${INSECURE}" == "1" ]]; then args+=(-k); elif [[ -n "${CA_CERT}" ]]; then args+=(--cacert "${CA_CERT}"); fi
 
 if ! code="$(curl "${args[@]}" 2>/dev/null)"; then
-  die "连接 cred 失败：${BASE_URL}/api/v1/issuer-keys/rotate-root"
+  die "连接 cred 失败：${endpoint}"
+fi
+if [[ "${ADD_ONLY}" == "1" ]]; then
+  if [[ "${code}" != "200" && "${code}" != "201" ]]; then
+    err_code="$(json_string code)"
+    err_msg="$(json_string message)"
+    echo "错误：增加 issuer root 失败（HTTP ${code}）${err_code:+ $err_code}${err_msg:+：$err_msg}" >&2
+    exit 1
+  fi
+  echo "issuer root 已增加：kid=$(json_string kid) generation=$(json_number generation) phase=$(json_string root_rotation_phase)"
+  echo "public_key_line=$(json_string public_key_line)"
+  exit 0
 fi
 if [[ "${code}" != "200" ]]; then
   err_code="$(json_string code)"
   err_msg="$(json_string message)"
   echo "错误：root 轮换失败（HTTP ${code}）${err_code:+ $err_code}${err_msg:+：$err_msg}" >&2
-  echo "提示：超时会保留 pending；修复 peer/网络后重试同一命令会从断点继续。" >&2
+  echo "提示：新 root 可能已加上（双 root 状态是安全的）；超时/未确认会保留 pending，重试同一命令会从断点继续。" >&2
   exit 1
 fi
 echo "issuer root 轮换完成：kid=$(json_string kid) generation=$(json_number generation)"

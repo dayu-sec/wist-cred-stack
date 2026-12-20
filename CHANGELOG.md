@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.5-alpha] - 2026-12-21
+
+### 跟版：cred 0.10.3-alpha + cred-web 0.7.1-alpha
+
+- `CRED_IMAGE_TAG` → `v0.10.3-alpha`；`CRED_WEB_IMAGE_TAG` → `v0.7.1-alpha`。
+- cred 0.10.3：拆分「增加 root 公钥」与「收缩到新 root」——`POST /api/v1/issuer-keys/roots`
+  只加新 root（旧/新双签 keyset），不检查 peer、不等确认；`rotate-root` 先加 root，
+  收缩才要求依赖 keyset 的认证系统确认（不可达/未确认时保留双 root 的 pending）。
+- `scripts/rotate-issuer-root.sh` 新增 `--add-only`：只增加新 root 公钥，不依赖认证系统配合；
+  默认一键轮换仍为「加 root → 等确认 → 收缩」。
+- cred-web 0.7.1：「根密钥」页补充增加 root 公钥的说明；有效期预设新增「10 年」
+  （上限由 `CRED_MAX_TTL_SECONDS` / `CRED_BREAK_GLASS_TTL_SECONDS` 决定）。
+
 ## [0.7.4-alpha] - 2026-12-21
 
 ### 跟版：cred 0.10.2-alpha（重新发布，无行为变更）
