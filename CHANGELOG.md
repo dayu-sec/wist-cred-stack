@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.4-alpha] - 2026-12-21
+
+### 跟版：cred 0.10.2-alpha（恢复 TCR 镜像双推）
+
+- `CRED_IMAGE_TAG` → `v0.10.2-alpha`；`CRED_WEB_IMAGE_TAG` 保持 `v0.7.0-alpha`。
+- cred 0.10.2 相对 0.10.1 无行为变更：发布流水线恢复腾讯云 TCR 推送，国内站点从 TCR
+  可以拉到与 ghcr 同一份镜像。升级只需 `gops sys localize` + `gops run start`。
+
 ## [0.7.3-alpha] - 2026-12-20
 
 ### 修复
