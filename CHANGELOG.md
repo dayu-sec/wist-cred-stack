@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.8-alpha] - 2026-12-21
+
+### 跟版：cred-web 0.7.3-alpha
+
+- `CRED_WEB_IMAGE_TAG` → `v0.7.3-alpha`；`CRED_IMAGE_TAG` 保持 `v0.10.3-alpha`。
+- cred-web「根密钥」页说明改为可复制代码框（加 root / 收缩 / 自动轮换）。
+
 ## [0.7.7-alpha] - 2026-12-21
 
 ### 跟版：cred-web 0.7.2-alpha
