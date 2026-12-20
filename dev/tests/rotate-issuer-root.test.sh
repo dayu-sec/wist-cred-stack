@@ -102,6 +102,18 @@ class Handler(BaseHTTPRequestHandler):
                     "root_rotation_last_error": "issuer root rotation root-2 timed out in phase finalize",
                 },
             )
+        if os.environ.get("MOCK_MODE") == "running":
+            return self._send(
+                200,
+                {
+                    "generation": 2,
+                    "root_kids": ["root-1", "root-2"],
+                    "root_rotation_phase": "preparing",
+                    "root_rotation_pending": "root-2",
+                    "root_rotation_running": True,
+                    "root_rotation_last_error": None,
+                },
+            )
         return self._send(
             200,
             {
@@ -195,6 +207,8 @@ grep -q 'kid=root-2' <<<"${out}" && ok "输出新 kid" || no "输出缺少 kid"
 grep -q 'generation=3' <<<"${out}" && ok "输出新 generation" || no "输出缺少 generation"
 grep -q 'POST /api/v1/issuer-keys/rotate-root .*auth=Bearer test-only' "${LAST_LOG}" \
   && ok "调用自动轮换接口且带口令" || no "请求未走 rotate-root"
+grep -q 'GET /api/v1/issuer-keys auth=Bearer test-only' "${LAST_LOG}" \
+  && ok "轮询 GET issuer-keys 带口令" || no "未轮询 issuer-keys"
 grep -q '"kid":"root-2"' "${LAST_LOG}" && ok "请求带 kid" || no "请求缺 kid"
 grep -q 'test-only' <<<"${out}" && no "输出泄漏口令" || ok "输出不含口令"
 
@@ -241,6 +255,13 @@ grep -q 'kid=root-9' <<<"${out}" && ok "输出新 kid" || no "输出缺少 kid"
 grep -q 'POST /api/v1/issuer-keys/roots .*auth=Bearer test-only' "${LAST_LOG}" \
   && ok "默认调用加 root 接口" || no "默认未走 /issuer-keys/roots"
 grep -q '/rotate-root' "${LAST_LOG}" && no "默认不应调用 rotate-root" || ok "未调用 rotate-root"
+
+echo "⑥ 后台任务一直 running → 超过等待上限时退出 1 并提示仍在进行中"
+start_server running
+out="$(CRED_ROTATE_WAIT_LIMIT=1 run_rotate --finalize --base-url "http://127.0.0.1:${LAST_PORT}" --timeout 1 2>&1)"; rc=$?
+[[ ${rc} -ne 0 ]] && ok "退出码 ${rc}" || no "应失败"
+grep -q '仍在后台进行中' <<<"${out}" && ok "提示仍在后台进行" || no "缺少提示：${out}"
+grep -q 'GET /api/v1/issuer-keys' "${LAST_LOG}" && ok "确实轮询了 issuer-keys" || no "未轮询 issuer-keys"
 
 echo
 printf '通过 %d，失败 %d\n' "${pass}" "${fail}"

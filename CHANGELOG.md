@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.10-alpha] - 2026-12-21
+
+### 跟版：cred 0.10.5-alpha + cred-web 0.7.5-alpha（异步轮换 review 修复）
+
+- `CRED_IMAGE_TAG` → `v0.10.5-alpha`；`CRED_WEB_IMAGE_TAG` → `v0.7.5-alpha`。
+- cred 0.10.5：续跑保留 removed_roots、新轮换开始清旧错误；补并发/定时互斥/持久化测试。
+- cred-web 0.7.5：修复启动后首次刷新的竞态（误判完成）与失败提示残留。
+- `scripts/rotate-issuer-root.sh --finalize`：等待上限改为 `TIMEOUT*2 + 60`（两阶段各可等 timeout）；
+  首次 GET 先查再 sleep；`root_rotation_running` 判定改用 grep（macOS sed 不支持 `\|`）。
+- 新增脚本测试：轮询 GET 带口令、后台持续 running 时超限退出。
+
 ## [0.7.9-alpha] - 2026-12-21
 
 ### 跟版：cred 0.10.4-alpha + cred-web 0.7.4-alpha（手动轮换异步化）

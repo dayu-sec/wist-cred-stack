@@ -163,23 +163,26 @@ print("" if v is None else v)' "${BODY_FILE}" "$1" 2>/dev/null && return 0
 poll_args=(-sS -o "${BODY_FILE}" -w '%{http_code}' "${BASE_URL}/api/v1/issuer-keys"
   -H "Authorization: Bearer ${ADMIN_PASSWORD}")
 if [[ "${INSECURE}" == "1" ]]; then poll_args+=(-k); elif [[ -n "${CA_CERT}" ]]; then poll_args+=(--cacert "${CA_CERT}"); fi
-wait_limit=$((TIMEOUT + 60))
+wait_limit="${CRED_ROTATE_WAIT_LIMIT:-$((TIMEOUT * 2 + 60))}"
 waited=0
 while :; do
-  sleep 2
-  waited=$((waited + 2))
   if ! poll_code="$(curl "${poll_args[@]}" 2>/dev/null)"; then
     die "连接 cred 失败：${BASE_URL}/api/v1/issuer-keys"
   fi
   if [[ "${poll_code}" != "200" ]]; then
     die "查询轮换状态失败（HTTP ${poll_code}）：${BASE_URL}/api/v1/issuer-keys"
   fi
-  running="$(sed -n 's/.*"root_rotation_running"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' "${BODY_FILE}" | head -n 1)"
+  running="false"
+  if grep -q '"root_rotation_running"[[:space:]]*:[[:space:]]*true' "${BODY_FILE}"; then
+    running="true"
+  fi
   if [[ "${running}" != "true" ]]; then break; fi
   if (( waited >= wait_limit )); then
     echo "错误：root 轮换仍在后台进行中（已等 ${waited}s）；稍后刷新页面或查 GET /api/v1/issuer-keys。" >&2
     exit 1
   fi
+  sleep 2
+  waited=$((waited + 2))
 done
 err="$(field root_rotation_last_error)"
 if [[ -n "${err}" ]]; then
