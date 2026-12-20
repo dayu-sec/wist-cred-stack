@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.11-alpha] - 2026-12-21
+
+### 跟版：cred 0.10.6-alpha
+
+- `CRED_IMAGE_TAG` → `v0.10.6-alpha`；`CRED_WEB_IMAGE_TAG` 保持 `v0.7.5-alpha`。
+- cred 0.10.6 不再构建/推送 `-example` 示例验证方镜像（`wist-cred-example` 二进制仍在 release tarball）。
+  部署栈的 `peer-demo` 仅在使用旧 tag 镜像时可启；本栈默认不启用 demo。
+
 ## [0.7.10-alpha] - 2026-12-21
 
 ### 跟版：cred 0.10.5-alpha + cred-web 0.7.5-alpha（异步轮换 review 修复）
