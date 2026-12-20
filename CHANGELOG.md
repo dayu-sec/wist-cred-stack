@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.6-alpha] - 2026-12-21
+
+### 变更
+
+- `scripts/rotate-issuer-root.sh` 默认只增加 root 公钥（等价 `--add-only` / `POST /api/v1/issuer-keys/roots`）：
+  不检查 peer、不等确认、**不移除旧 root**。
+- 完整轮换（加新 root → 等依赖 keyset 的认证系统确认 → 收缩到只信新 root）需显式传 `--finalize`。
+- `--add-only` 仍可显式传入（与默认等价，兼容旧用法）。
+
 ## [0.7.5-alpha] - 2026-12-21
 
 ### 跟版：cred 0.10.3-alpha + cred-web 0.7.1-alpha

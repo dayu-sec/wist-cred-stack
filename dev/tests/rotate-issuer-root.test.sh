@@ -166,9 +166,9 @@ run_rotate() {
   ( cd "${STACK}" && ./scripts/rotate-issuer-root.sh "$@" )
 }
 
-echo "① 正常轮换：一次调用完成双签/等待/收缩"
+echo "① --finalize：一次调用完成双签/等待/收缩"
 start_server ok
-out="$(run_rotate --base-url "http://127.0.0.1:${LAST_PORT}" --kid root-2 --timeout 5 2>&1)"; rc=$?
+out="$(run_rotate --finalize --base-url "http://127.0.0.1:${LAST_PORT}" --kid root-2 --timeout 5 2>&1)"; rc=$?
 [[ ${rc} -eq 0 ]] && ok "退出码 0" || no "应当成功，实际 ${rc}：${out}"
 grep -q 'kid=root-2' <<<"${out}" && ok "输出新 kid" || no "输出缺少 kid"
 grep -q 'generation=3' <<<"${out}" && ok "输出新 generation" || no "输出缺少 generation"
@@ -179,7 +179,7 @@ grep -q 'test-only' <<<"${out}" && no "输出泄漏口令" || ok "输出不含�
 
 echo "② 服务端超时 → 非零退出并带出错误码"
 start_server timeout
-out="$(run_rotate --base-url "http://127.0.0.1:${LAST_PORT}" --timeout 5 2>&1)"; rc=$?
+out="$(run_rotate --finalize --base-url "http://127.0.0.1:${LAST_PORT}" --timeout 5 2>&1)"; rc=$?
 [[ ${rc} -ne 0 ]] && ok "退出码 ${rc}" || no "应失败"
 grep -q 'root_rotation_timeout' <<<"${out}" && ok "带出错误码" || no "缺少错误码：${out}"
 grep -q 'pending' <<<"${out}" && ok "提示可重试继续" || no "缺少重试提示：${out}"
@@ -210,6 +210,15 @@ start_server timeout
 out="$(run_rotate --add-only --base-url "http://127.0.0.1:${LAST_PORT}" 2>&1)"; rc=$?
 [[ ${rc} -ne 0 ]] && ok "add-only 失败退出码 ${rc}" || no "应失败"
 grep -q 'root_exists' <<<"${out}" && ok "带出错误码" || no "缺少错误码：${out}"
+
+echo "⑤ 默认（不传 mode flag）：只加 root，不调 rotate-root"
+start_server ok
+out="$(run_rotate --base-url "http://127.0.0.1:${LAST_PORT}" --kid root-9 2>&1)"; rc=$?
+[[ ${rc} -eq 0 ]] && ok "退出码 0" || no "应当成功，实际 ${rc}：${out}"
+grep -q 'kid=root-9' <<<"${out}" && ok "输出新 kid" || no "输出缺少 kid"
+grep -q 'POST /api/v1/issuer-keys/roots .*auth=Bearer test-only' "${LAST_LOG}" \
+  && ok "默认调用加 root 接口" || no "默认未走 /issuer-keys/roots"
+grep -q '/rotate-root' "${LAST_LOG}" && no "默认不应调用 rotate-root" || ok "未调用 rotate-root"
 
 echo
 printf '通过 %d，失败 %d\n' "${pass}" "${fail}"
