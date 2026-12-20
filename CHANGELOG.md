@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.7-alpha] - 2026-12-21
+
+### 跟版：cred-web 0.7.2-alpha
+
+- `CRED_WEB_IMAGE_TAG` → `v0.7.2-alpha`；`CRED_IMAGE_TAG` 保持 `v0.10.3-alpha`。
+- cred-web「根密钥」页新增「增加 root 公钥」（`POST /api/v1/issuer-keys/roots`）与「手动轮转」（`POST /api/v1/issuer-keys/rotate-root`，带二次确认）。
+
 ## [0.7.6-alpha] - 2026-12-21
 
 ### 变更
