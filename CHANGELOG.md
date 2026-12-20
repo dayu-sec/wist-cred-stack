@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1-alpha] - 2026-12-20
+
+### 跟版：cred 0.10.1-alpha（修复 clippy 门禁失败）
+
+- `CRED_IMAGE_TAG` → `v0.10.1-alpha`；`CRED_WEB_IMAGE_TAG` 保持 `v0.7.0-alpha`。
+- CI Verify 在回归测试前安装固定版本的 `wist-pki` CLI（crates.io `0.2.0`），
+  避免脚本测试因找不到 CLI 误报失败。
+
 ## [0.7.0-alpha] - 2026-12-20
 
 ### 跟版：cred 0.10.0-alpha + cred-web 0.7.0-alpha

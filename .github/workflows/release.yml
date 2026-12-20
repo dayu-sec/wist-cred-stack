@@ -31,6 +31,13 @@ jobs:
           command -v shellcheck >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y shellcheck)
           ./dev/lint.sh
 
+      # 栈脚本的密钥/证书生成固化在 `wist-pki` CLI（不在本仓构建）。
+      # 回归测试需要它；固定 crates.io 版本，保证可复现。
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install wist-pki CLI
+        run: cargo install wist-pki --version 0.2.0
+
       # 栈脚本的回归测试（目前是「页面口令有没有来源」那条不变式；需要 docker 的用例会自己跳过）。
       - name: Run shell regression tests
         run: |
