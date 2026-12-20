@@ -19,9 +19,9 @@ system:
   - name: WIST_SPC
     value: ghcr.io/dayu-sec
   - name: CRED_IMAGE_TAG
-    value: v0.9.0-alpha
+    value: v0.10.0-alpha
   - name: CRED_WEB_IMAGE_TAG
-    value: v0.6.2-alpha
+    value: v0.7.0-alpha
   # demo peer 的镜像 tag 是 `CRED_IMAGE_TAG` + `-example`（同一包名），不单列变量。
 
   # ── 演示用验证方（可选）──
@@ -113,6 +113,11 @@ system:
   # 心跳间隔（秒）；0 = 关闭。
   - name: CRED_HEARTBEAT_SECONDS
     value: '30'
+
+  # issuer root 自动轮换周期（天）；0 = 关闭（仍可手动调用 rotate-root API）。
+  # 轮换由 cred 内置定时任务驱动，新 root 双签发布后等验证方采纳再收缩旧 root。
+  - name: CRED_ISSUER_ROOT_ROTATE_DAYS
+    value: '0'
 
   # 推送 / 心跳的单次请求超时（秒）。跨区部署（互联网区 → 计算区）链路慢时调大；
   # 调得太大会让一轮心跳拖住整个循环（心跳是串行探的）。

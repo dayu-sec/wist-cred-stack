@@ -13,7 +13,7 @@
 # 环境（gops 把合并后的系统变量以环境变量注入）：
 #   CRED_IP / WEB_IP / CRED_MAX_TTL_SECONDS / CRED_BREAK_GLASS_TTL_SECONDS /
 #   CRED_OVERLAP_SECONDS / CRED_ONBOARDING_TTL_SECONDS / CRED_PEER_CERT_TTL_SECONDS /
-#   CRED_HEARTBEAT_SECONDS
+#   CRED_HEARTBEAT_SECONDS / CRED_ISSUER_ROOT_ROTATE_DAYS
 #
 # 本服务**不持凭据明文**：签发的 token 只在创建响应出现一次，库里只有 sha256 摘要。
 # 页面口令也不在这里落盘：它只在栈根密钥文件 `.wist/sec-value.yml`（`cred_web_password`），
@@ -25,6 +25,7 @@ DOMAIN="${2:-${WEB_DOMAIN:-}}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STACK_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+. "${SCRIPT_DIR}/lib/wist-pki.sh"
 
 if [[ -z "${DOMAIN}" ]]; then
   echo "用法: $0 <配置目录> <对外域名>" >&2
@@ -59,6 +60,7 @@ ONBOARDING_TTL="${CRED_ONBOARDING_TTL_SECONDS:-900}"
 PEER_CERT_TTL="${CRED_PEER_CERT_TTL_SECONDS:-7776000}"
 PUSH_TIMEOUT="${CRED_PUSH_TIMEOUT_SECONDS:-10}"
 HEARTBEAT="${CRED_HEARTBEAT_SECONDS:-30}"
+ISSUER_ROOT_ROTATE_DAYS="${CRED_ISSUER_ROOT_ROTATE_DAYS:-0}"
 # peer 清单不进渲染值：它是 `state/peers.json` 的种子，由 `scripts/gen-pki.sh` 写成
 # `identity/cred/onboarding/<name>/peer.json`，cred 启动时导入一次。
 # 之后新增/修改都走页面（`POST /api/v1/peers`），不再改 vars。
@@ -115,26 +117,15 @@ mkdir -p "${CONFIG_DIR}" "${CONFIG_DIR}/state" "${WEB_CONFIG_DIR}" "${IDENTITY_D
 # ① 入口站点身份（缺失才生成）
 "${SCRIPT_DIR}/ensure-cred-server-cert.sh" "${IDENTITY_DIR}" "${DOMAIN}"
 
-# ①b 授权记录的签名钥（Ed25519；缺失才生成）
-#
-# 与两把 CA 不是一回事：CA 管“谁是谁”（mTLS），这把钥管“这条授权记录确实是 cred 发的”。
-# 公钥由接入脚本下发给验证方；私钥永远只在 cred 侧。
-# 新生成的现场要重新生成一次接入命令，让验证方把 `issuer-signing.pub` 补下来。
-if [[ ! -f "${IDENTITY_DIR}/signing.key" ]]; then
-  if ! openssl genpkey -algorithm ed25519 -out "${IDENTITY_DIR}/signing.key" >/dev/null 2>&1; then
-    echo "错误：当前 openssl 不支持 Ed25519（需要 OpenSSL 3.x）" >&2
-    exit 1
-  fi
-  chmod 600 "${IDENTITY_DIR}/signing.key"
-  note "已生成授权签名钥：${IDENTITY_DIR}/signing.key（验证方需重新接入以获取公钥）"
-fi
-# 公开公钥（裸 32 字节 hex）：demo peer / 运维都用它；与 pri.key 成对存在。
-if [[ -f "${IDENTITY_DIR}/signing.key" && ! -f "${IDENTITY_DIR}/signing.pub" ]]; then
-  openssl pkey -in "${IDENTITY_DIR}/signing.key" -pubout -outform DER 2>/dev/null \
-    | tail -c 32 | od -An -tx1 | tr -d ' \n' >"${IDENTITY_DIR}/signing.pub"
-  chmod 644 "${IDENTITY_DIR}/signing.pub"
-  note "已派生签名公钥：${IDENTITY_DIR}/signing.pub"
-fi
+# ①b 授权记录签名钥 / trust bundle 签名钥 / issuer keyset root 钥（P-384，幂等；
+# 旧 Ed25519 钥仅用于兼容读取并导出裸 hex 公钥行）。密钥生成与公钥导出固化在 `wist-pki` CLI。
+wist_pki key ensure --key "${IDENTITY_DIR}/signing.key" --alg p384 \
+  --public-line "${IDENTITY_DIR}/signing.pub"
+wist_pki key ensure --key "${IDENTITY_DIR}/trust-bundle.key" --alg p384 \
+  --public-line "${IDENTITY_DIR}/trust-bundle-signing.pub"
+wist_pki key ensure --key "${IDENTITY_DIR}/issuer-root.key" --alg p384 \
+  --public-line "${IDENTITY_DIR}/issuer-root.pub"
+mkdir -p "${IDENTITY_DIR}/signing"
 
 # ② cred 配置的渲染值
 write_json "${CONFIG_DIR}/wist-cred.value.json" cat <<EOF
@@ -148,6 +139,7 @@ write_json "${CONFIG_DIR}/wist-cred.value.json" cat <<EOF
   "onboarding_ttl_seconds": ${ONBOARDING_TTL},
   "peer_cert_ttl_seconds": ${PEER_CERT_TTL},
   "heartbeat_seconds": ${HEARTBEAT},
+  "issuer_root_rotate_days": ${ISSUER_ROOT_ROTATE_DAYS},
   "push_timeout_seconds": ${PUSH_TIMEOUT},
   "peer_dirs": "${CRED_PEER_DIRS:-}"
 }

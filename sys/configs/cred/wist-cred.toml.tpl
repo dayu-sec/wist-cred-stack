@@ -37,9 +37,33 @@ digest = "sha256"
 max_ttl_seconds = {{max_ttl_seconds}}
 break_glass_max_ttl_seconds = {{break_glass_max_ttl_seconds}}
 overlap_seconds = {{overlap_seconds}}
-# 授权记录的签发钥（Ed25519）：由 scripts/gen-pki.sh 生成在 identity/cred/signing.key。
-# 它签的是“角色 / 有效期 / 撤销状态”这些授权内容；X 收到时和从磁盘加载时都验。
+# 授权记录的签发钥（P-384；旧 Ed25519 只读兼容）：由 scripts/gen-pki.sh 生成在 identity/cred/signing.key。
+# 它签的是“角色 / 有效期 / 撤销状态”这些授权内容；X 收到时和从磁盘上加载时都验。
 signing_key = "/wist-cred/identity/signing.key"
+# issuer keyset（root 签名的公钥集合）：目录可写（运行期生成新凭据钥），
+# root 私钥只读（签 keyset）；旧 signing_key 作为 legacy-1 保留过渡。
+signing_dir = "/wist-cred/identity/signing"
+# 首次 bootstrap 的 root 私钥；之后 root 集合由 cred 自己维护在 signing_dir/issuer-roots.json，
+# 自动轮换生成的新 root 私钥落在可写的 signing_dir/roots/ 下。
+issuer_root_key = "/wist-cred/identity/issuer-root.key"
+issuer_root_alg = "ecdsa-p384-sha384"
+# root 自动轮换周期（天）；0 = 关闭（仍可手动调用 /api/v1/issuer-keys/rotate-root）。
+issuer_root_rotate_days = {{issuer_root_rotate_days}}
+# trust bundle 签名钥（P-384；与授权记录签名钥用途分离）：签信任锚 bundle，
+# 由 scripts/gen-pki.sh 生成在 identity/cred/trust-bundle.key。未配时锚 API 仍可用，
+# 但 bundle 生成/下发返回 503 trust_bundle_signing_unavailable。
+trust_bundle_signing_key = "/wist-cred/identity/trust-bundle.key"
+trust_bundle_signing_alg = "ecdsa-p384-sha384"
+trust_bundle_signing_kid = "trust-bundle-1"
+
+[trust]
+# 信任锚存储（单文件 JSON，0600，tmp+rename）；revision 随变更/启用锚到期递增。
+store_path = "/wist-cred/state/trust-anchors.json"
+expiry_warn_days = 30
+# 灰度开关：是否在 trust bundle 中内嵌 root 签名的 issuer_keys（长期升级路径）。
+# 默认关闭；先升级所有验证方并确认 /healthz 的 bundle_issuer_keys=true 后再用
+# scripts/trust-bundle-rollout.sh enable 打开。
+include_issuer_keys_in_bundle = false
 
 # ── 推送到认证系统：**一套身份，所有认证系统共用** ────────────────────────
 # 两个方向不是同一把 CA：client_* 由 CA-I 签（证明"我是 cred"），

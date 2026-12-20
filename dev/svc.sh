@@ -336,6 +336,7 @@ ensure_demo_peer() {
     | python3 -c 'import sys,json;print(json.load(sys.stdin)["path"])')"
   curl -fsSL "${BASE_URL}${path}" -o "${sand}/join.sh"
   bash "${sand}/join.sh" \
+    --insecure \
     --dir "${PEER_DIR}/install" \
     --host localhost \
     --advertise "${PEER_URL}${PEER_BASE}" \
@@ -657,11 +658,11 @@ cmd_onboard() {
 
   echo "接入命令（券 ${ttl}s 内有效，登记时作废）："
   echo
-  echo "  curl -fsSLk ${BASE_URL}${path} | bash"
+  echo "  curl -fsSLk ${BASE_URL}${path} | bash -s -- --insecure"
   echo
-  echo "  只落材料不改配置：  ... | bash"
-  echo "  顺带写进配置：      ... | bash -s -- --config /etc/x/ctrl.toml"
-  echo "  并重启：            ... | bash -s -- --config /etc/x/ctrl.toml --restart 'systemctl restart x-ctrl'"
+  echo "  只落材料不改配置：  ... | bash -s -- --insecure"
+  echo "  顺带写进配置：      ... | bash -s -- --insecure --config /etc/x/ctrl.toml"
+  echo "  并重启：            ... | bash -s -- --insecure --config /etc/x/ctrl.toml --restart 'systemctl restart x-ctrl'"
   echo
   echo "X 在本机生成密钥（永不上送），只交 CSR；证书由 CA-S 按 CSR 签。"
   echo "材料落点：root 默认 /etc/wist/${peer}，普通用户默认 ./wist-cred/${peer}（可用 --dir 改）。"

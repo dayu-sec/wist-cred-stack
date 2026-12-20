@@ -81,6 +81,7 @@ gops run start
 - **缺密钥 = 起不来**：localize 失败并打印补密钥的命令；就算漏过去，cred 加载时会因占位符
   解不出来拒启 —— 不会静默成“空口令也能进”；
 - **机器 / 排查用 curl**：`curl -H "Authorization: Bearer $(gops sec get --show cred_web_password)" ...`；
+- **轮换 trust-bundle 签名钥**：`scripts/rotate-trust-bundle-key.sh`（生成 P-384 新钥 → 等各 peer 确认 keyset → 激活切换 → 复核 bundle 签发钥；`--help` 看参数）；
 - **`/onboarding/`（取接入脚本、登记）本来就不要口令**：拿它的是机器，
   授权靠 URL 里那张一次性券 + peer IP 白名单。**那条 location 关掉了 access_log** ——
   券就是一把有期限的凭据，不能写进日志。
@@ -179,6 +180,23 @@ dev 态也只走 `mode = "token"`：口令是 `dev/svc.sh` 写进 dev 配置的�
 
 所以 `configs/cred/wist-cred.toml` 里的 `listen_addr` 必须是容器在 `crednet` 里的私网 IP，
 容器 IP 变了（比如改了 `CRED_NET_SUBNET` / `CRED_IP`）就要重新 localize。
+
+## 备份与恢复
+
+备份对象由 `sys-prj.yml: backup` 声明（`configs` + `identity/cred`）：
+后者包含 `issuer-roots.json`、`signing/roots/*.key`、`issuer-keys.json` 与 signing / trust-bundle 私钥。
+自动 root 轮换后这些文件是当前信任链的唯一来源，不能只靠 bootstrap `issuer-root.key` 重建。
+
+```bash
+cd wist-cred-stack
+gops sys backup                    # 默认写 ../wist-cred-stack-backup-<时间戳>.tar.gz，保留最近 10 份
+gops sys restore --latest --list   # 只列归档条目
+gops sys restore --latest --dry-run
+gops sys restore --latest          # 恢复后自动对齐 bind 挂载权限
+```
+
+归档含私钥/凭据条目时命令会点名提示，请离机安全保管。恢复后 cred 启动会校验 root state、
+keyset 签名与当前 root 公钥；校验失败不要删除 `issuer-keys.json` 重新初始化，先从备份恢复。
 
 ## 阶段与边界
 

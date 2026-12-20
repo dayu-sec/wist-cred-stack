@@ -38,7 +38,7 @@ path=$(curl -fsS -X POST "$BASE/api/v1/peers/$PEER/enrollment-tickets" -H "$OP" 
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["path"])')
 curl -fsSL "$BASE$path" -o "$WORK/join.sh"
 rg -q 'PRIVATE KEY' "$WORK/join.sh" && { echo "  ✗ 脚本里有私钥" >&2; exit 1; }
-bash "$WORK/join.sh" --dir "$WORK/install" 2>&1 | rg '✓|✗' | sed 's/^/  /'
+bash "$WORK/join.sh" --insecure --dir "$WORK/install" 2>&1 | rg '✓|✗' | sed 's/^/  /'
 
 echo "── ③ 起一个 mTLS 的 /healthz（要求客户端证书）─────────────"
 openssl s_server -accept "$PORT" \

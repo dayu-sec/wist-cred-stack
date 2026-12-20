@@ -14,6 +14,16 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STACK_REAL="$(cd "${HERE}/../.." && pwd)"
 
+# 开发态/CI：优先用已构建的 wist-pki CLI；没有则让脚本走 cargo 回落。
+_WIST_PKI_REAL="${STACK_REAL}/../../wist/wist-pki"
+if [[ -x "${_WIST_PKI_REAL}/target/debug/wist-pki" ]]; then
+  export WIST_PKI_BIN="${_WIST_PKI_REAL}/target/debug/wist-pki"
+elif [[ -x "${_WIST_PKI_REAL}/target/release/wist-pki" ]]; then
+  export WIST_PKI_BIN="${_WIST_PKI_REAL}/target/release/wist-pki"
+elif [[ -f "${_WIST_PKI_REAL}/Cargo.toml" ]]; then
+  export WIST_PKI_MANIFEST="${_WIST_PKI_REAL}/Cargo.toml"
+fi
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 

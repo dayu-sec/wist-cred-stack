@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0-alpha] - 2026-12-20
+
+### 跟版：cred 0.10.0-alpha + cred-web 0.7.0-alpha
+
+- `CRED_IMAGE_TAG` → `v0.10.0-alpha`；`CRED_WEB_IMAGE_TAG` → `v0.7.0-alpha`。
+- 跟版 **trust bundle / issuer keyset / root 自动轮换与 P-384**：
+  - cred 页面新增「根密钥」页，展示当前 root 状态与轮换记录；
+  - 新增 `CRED_ISSUER_ROOT_ROTATE_DAYS`（默认 0 关闭），启用后由 cred 内置定时任务自动轮换 root；
+  - 接入脚本与 PKI 生成统一使用 P-384（`wist-pki` CLI），新增 root 轮换/trust-bundle 开关/验证脚本与测试。
+- **备份与恢复**：`sys-prj.yml: backup` 纳入 `identity/cred`（含 `signing/issuer-roots.json`、
+  `signing/roots/*.key` 等），可用 `gops sys backup` / `gops sys restore --latest` 备份恢复。
+- 栈配置文件清理：移除旧的多 root 目录挂载，`issuer_root_key` 仅作首次 bootstrap；
+  更新 `sys/configs/cred/wist-cred.toml.tpl` 中的 trust-bundle 与轮换配置。
+
 ## [0.6.12-alpha] - 2026-12-14
 
 ### 跟版：cred 0.9.0-alpha（接入脚本写 roles + 只读 peer 信息）

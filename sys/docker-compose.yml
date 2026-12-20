@@ -54,6 +54,12 @@ services:
       # 缺这个文件 cred 会拒启（`0.4` 起 `[issue].signing_key` 是硬依赖）——
       # 所以**升级后先 `gops sys localize`**，它会把 `signing.key` 补出来。
       - ./identity/cred/signing.key:/wist-cred/identity/signing.key:ro
+      # trust bundle 签名私钥（P-384；签信任锚 bundle，与授权记录签名钥用途分离）。
+      - ./identity/cred/trust-bundle.key:/wist-cred/identity/trust-bundle.key:ro
+      # issuer keyset：目录运行期可写（issuer-keys.json + keys/<kid>.key + roots/<kid>.key）；
+      # bootstrap root 私钥只读，自动轮换生成的新 root 落在 signing/roots/ 下。
+      - ./identity/cred/signing:/wist-cred/identity/signing
+      - ./identity/cred/issuer-root.key:/wist-cred/identity/issuer-root.key:ro
       # CA-I 的**公开证书**：交给 X 当 client_ca（证明"来的是 cred"）。不含私钥。
       - ./identity/cred/ca-i.crt:/wist-cred/identity/ca-i.crt:ro
       - ./identity/cred/cred-client.crt:/wist-cred/identity/cred-client.crt:ro

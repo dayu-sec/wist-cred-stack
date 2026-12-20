@@ -26,7 +26,7 @@ echo "  脚本 $(wc -c <"$WORK/join.sh") 字节，无任何私钥 ✓"
 
 echo "── ③ 在 X 上执行（本地生成密钥，只上交 CSR）────────────────"
 # 不需要 root：材料目录用 --dir 指到工作目录（脚本只看目录可不可写）。
-bash "$WORK/join.sh" --dir "$WORK/install" 2>&1 | sed 's/^/  /'
+bash "$WORK/join.sh" --insecure --dir "$WORK/install" 2>&1 | sed 's/^/  /'
 echo "  exit=$?"
 
 echo "── ④ 校验材料 ──────────────────────────────────────────────"

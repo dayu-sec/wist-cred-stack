@@ -53,3 +53,8 @@ contract:
 # `.wist/sec-value.yml` 不进备份：丢了只需重设一个页面口令（那个口令只影响人进页面）。
 backup:
   - configs
+  # 身份与签名材料：含自动轮换后的 root 状态 `signing/issuer-roots.json`、
+  # `signing/roots/*.key`、`issuer-keys.json` 以及 signing / trust-bundle 私钥。
+  # 丢了它们无法重建信任链（验证方已只信任新 root），只能从备份恢复。
+  # 恢复：`gops sys restore --latest`（或 `gops sys restore <archive>`）。
+  - identity/cred
