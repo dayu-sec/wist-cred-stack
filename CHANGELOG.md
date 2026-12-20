@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.9-alpha] - 2026-12-21
+
+### 跟版：cred 0.10.4-alpha + cred-web 0.7.4-alpha（手动轮换异步化）
+
+- `CRED_IMAGE_TAG` → `v0.10.4-alpha`；`CRED_WEB_IMAGE_TAG` → `v0.7.4-alpha`。
+- cred 0.10.4：`POST /api/v1/issuer-keys/rotate-root` 改为异步任务（立即 202，后台执行；
+  `GET /api/v1/issuer-keys` 新增 `root_rotation_running`；并发返回 409 `root_rotation_in_progress`）。
+- cred-web 0.7.4：「手动轮转」异步启动并轮询进度/结果。
+- `scripts/rotate-issuer-root.sh --finalize`：POST 202 后轮询 `GET /api/v1/issuer-keys` 直到
+  `root_rotation_running=false`，再输出完成/未完成（不再受入口 nginx 60s 超时影响）。
+
 ## [0.7.8-alpha] - 2026-12-21
 
 ### 跟版：cred-web 0.7.3-alpha

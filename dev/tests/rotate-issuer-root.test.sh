@@ -81,6 +81,40 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_GET(self):
+        with open(os.environ["MOCK_LOG"], "a", encoding="utf-8") as log:
+            log.write(
+                f"{self.command} {self.path} auth={self.headers.get('authorization','')}\n"
+            )
+        if self.headers.get("authorization") != "Bearer test-only":
+            return self._send(401, {"error": {"code": "unauthorized", "message": "bad password"}})
+        if self.path != "/api/v1/issuer-keys":
+            return self._send(404, {"error": {"code": "not_found", "message": "no route"}})
+        if os.environ.get("MOCK_MODE") == "timeout":
+            return self._send(
+                200,
+                {
+                    "generation": 2,
+                    "root_kids": ["root-1", "root-2"],
+                    "root_rotation_phase": "preparing",
+                    "root_rotation_pending": "root-2",
+                    "root_rotation_running": False,
+                    "root_rotation_last_error": "issuer root rotation root-2 timed out in phase finalize",
+                },
+            )
+        return self._send(
+            200,
+            {
+                "generation": 3,
+                "root_kids": ["root-2"],
+                "root_rotation_phase": "idle",
+                "root_rotation_pending": None,
+                "root_rotation_running": False,
+                "root_rotation_last_error": None,
+                "root_rotations": [{"status": "completed", "kid": "root-2", "generation": 3}],
+            },
+        )
+
     def do_POST(self):
         length = int(self.headers.get("content-length", "0"))
         body = self.rfile.read(length).decode()
@@ -113,26 +147,13 @@ class Handler(BaseHTTPRequestHandler):
             )
         if self.path != "/api/v1/issuer-keys/rotate-root":
             return self._send(404, {"error": {"code": "not_found", "message": "no route"}})
-        req = json.loads(body or "{}")
-        if os.environ.get("MOCK_MODE") == "timeout":
-            return self._send(
-                409,
-                {
-                    "error": {
-                        "code": "root_rotation_timeout",
-                        "message": "issuer root rotation timed out in phase finalize",
-                    }
-                },
-            )
-        kid = req.get("kid", "root-auto")
+        # 轮换是异步任务：POST 立即 202，结果从 GET /api/v1/issuer-keys 轮询。
         return self._send(
-            200,
+            202,
             {
-                "rotated": True,
-                "kid": kid,
-                "generation": 3,
-                "roots": ["ecdsa-p384-sha384:" + "ab" * 97],
-                "removed_roots": ["root-1"],
+                "started": True,
+                "status": "running",
+                "root_rotation_running": True,
             },
         )
 
@@ -177,11 +198,12 @@ grep -q 'POST /api/v1/issuer-keys/rotate-root .*auth=Bearer test-only' "${LAST_L
 grep -q '"kid":"root-2"' "${LAST_LOG}" && ok "请求带 kid" || no "请求缺 kid"
 grep -q 'test-only' <<<"${out}" && no "输出泄漏口令" || ok "输出不含口令"
 
-echo "② 服务端超时 → 非零退出并带出错误码"
+echo "② 服务端超时（异步任务报错）→ 非零退出并带出错误与重试提示"
 start_server timeout
-out="$(run_rotate --finalize --base-url "http://127.0.0.1:${LAST_PORT}" --timeout 5 2>&1)"; rc=$?
+out="$(run_rotate --finalize --base-url "http://127.0.0.1:${LAST_PORT}" --timeout 1 2>&1)"; rc=$?
 [[ ${rc} -ne 0 ]] && ok "退出码 ${rc}" || no "应失败"
-grep -q 'root_rotation_timeout' <<<"${out}" && ok "带出错误码" || no "缺少错误码：${out}"
+grep -q '未完成' <<<"${out}" && ok "提示轮换未完成" || no "缺少未完成提示：${out}"
+grep -q 'timed out in phase finalize' <<<"${out}" && ok "带出服务端错误" || no "缺少服务端错误：${out}"
 grep -q 'pending' <<<"${out}" && ok "提示可重试继续" || no "缺少重试提示：${out}"
 
 echo "③ kid 非法 → 本地直接拒绝，不发请求"

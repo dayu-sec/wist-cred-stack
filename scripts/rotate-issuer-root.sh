@@ -128,11 +128,63 @@ if [[ "${ADD_ONLY}" == "1" ]]; then
   echo "public_key_line=$(json_string public_key_line)"
   exit 0
 fi
-if [[ "${code}" != "200" ]]; then
+if [[ "${code}" == "200" ]]; then
+  # 旧版 cred（同步执行）：直接拿到结果。
+  echo "issuer root 轮换完成：kid=$(json_string kid) generation=$(json_number generation)"
+  exit 0
+fi
+if [[ "${code}" != "202" ]]; then
   err_code="$(json_string code)"
   err_msg="$(json_string message)"
   echo "错误：root 轮换失败（HTTP ${code}）${err_code:+ $err_code}${err_msg:+：$err_msg}" >&2
   echo "提示：新 root 可能已加上（双 root 状态是安全的）；超时/未确认会保留 pending，重试同一命令会从断点继续。" >&2
   exit 1
 fi
-echo "issuer root 轮换完成：kid=$(json_string kid) generation=$(json_number generation)"
+
+# 202 = 后台任务已启动：轮询 GET /api/v1/issuer-keys 直到 root_rotation_running 归零。
+field() {
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import json,sys
+d=json.load(open(sys.argv[1]))
+k=sys.argv[2]
+if k=="@root_kids":
+    v=(d.get("root_kids") or [""])[0]
+else:
+    v=d.get(k)
+print("" if v is None else v)' "${BODY_FILE}" "$1" 2>/dev/null && return 0
+  fi
+  if [[ "$1" == "@root_kids" ]]; then
+    sed -n 's/.*"root_kids"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"]*\)".*/\1/p' "${BODY_FILE}" | head -n 1
+    return 0
+  fi
+  sed -n "s/.*\"${1}\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "${BODY_FILE}" | head -n 1
+}
+
+poll_args=(-sS -o "${BODY_FILE}" -w '%{http_code}' "${BASE_URL}/api/v1/issuer-keys"
+  -H "Authorization: Bearer ${ADMIN_PASSWORD}")
+if [[ "${INSECURE}" == "1" ]]; then poll_args+=(-k); elif [[ -n "${CA_CERT}" ]]; then poll_args+=(--cacert "${CA_CERT}"); fi
+wait_limit=$((TIMEOUT + 60))
+waited=0
+while :; do
+  sleep 2
+  waited=$((waited + 2))
+  if ! poll_code="$(curl "${poll_args[@]}" 2>/dev/null)"; then
+    die "连接 cred 失败：${BASE_URL}/api/v1/issuer-keys"
+  fi
+  if [[ "${poll_code}" != "200" ]]; then
+    die "查询轮换状态失败（HTTP ${poll_code}）：${BASE_URL}/api/v1/issuer-keys"
+  fi
+  running="$(sed -n 's/.*"root_rotation_running"[[:space:]]*:[[:space:]]*\(true\|false\).*/\1/p' "${BODY_FILE}" | head -n 1)"
+  if [[ "${running}" != "true" ]]; then break; fi
+  if (( waited >= wait_limit )); then
+    echo "错误：root 轮换仍在后台进行中（已等 ${waited}s）；稍后刷新页面或查 GET /api/v1/issuer-keys。" >&2
+    exit 1
+  fi
+done
+err="$(field root_rotation_last_error)"
+if [[ -n "${err}" ]]; then
+  echo "错误：root 轮换未完成：${err}" >&2
+  echo "提示：新 root 可能已加上（双 root 状态是安全的）；超时/未确认会保留 pending，修复后重试同一命令会从断点继续。" >&2
+  exit 1
+fi
+echo "issuer root 轮换完成：kid=$(field '@root_kids') generation=$(field generation) phase=$(field root_rotation_phase)"
