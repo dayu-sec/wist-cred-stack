@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3-alpha] - 2026-12-20
+
+### 修复
+
+- CI Verify 把下载的 `wist-pki` 预编译件通过 `WIST_PKI_BIN` 注入回归测试（沙箱会复制
+  `scripts/` 到临时目录，原先只看仓库根 `bin/` 导致找不到 CLI）。
+
 ## [0.7.2-alpha] - 2026-12-20
 
 ### 打包

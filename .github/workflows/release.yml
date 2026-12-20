@@ -43,6 +43,9 @@ jobs:
           curl -fsSL "https://github.com/dayu-sec/wist-pki/releases/download/v${WIST_PKI_VERSION}/wist-pki-v${WIST_PKI_VERSION}-${triple}.tar.gz" \
             | tar -xz -C "bin/${triple}"
           chmod 755 "bin/${triple}/wist-pki"
+          # 回归测试会在临时沙箱里复制 scripts 运行，沙箱里看不到仓库根的 bin/；
+          # 用 WIST_PKI_BIN 把这份预编译件固定给所有测试用例。
+          echo "WIST_PKI_BIN=${PWD}/bin/${triple}/wist-pki" >> "${GITHUB_ENV}"
 
       # 栈脚本的回归测试（目前是「页面口令有没有来源」那条不变式；需要 docker 的用例会自己跳过）。
       - name: Run shell regression tests
