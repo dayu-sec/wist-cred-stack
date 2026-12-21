@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.14-alpha] - 2026-12-21
+
+### 跟版：cred-web 0.9.1-alpha
+
+- `CRED_WEB_IMAGE_TAG` → `v0.9.1-alpha`；`CRED_IMAGE_TAG` 保持 `v0.11.0-alpha`。
+- cred-web 0.9.1：「信任证书」页新增「拉取证书」按钮，可向所有带收数地址的认证系统逐个手动拉取并汇总结果。
+
 ## [0.7.13-alpha] - 2026-12-21
 
 ### 跟版：cred 0.11.0-alpha + cred-web 0.9.0-alpha
