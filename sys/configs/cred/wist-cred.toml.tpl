@@ -64,6 +64,9 @@ expiry_warn_days = 30
 # 默认关闭；先升级所有验证方并确认 /healthz 的 bundle_issuer_keys=true 后再用
 # scripts/trust-bundle-rollout.sh enable 打开。
 include_issuer_keys_in_bundle = false
+# 主动拉取认证系统信任锚（GET {peer_origin}/api/v1/internal/trust-anchors）的周期（秒）；
+# 0 = 关闭后台自动拉取（手动 API / 页面仍可触发）。采集心跳的 trust_anchors_revision 变化会立即拉。
+pull_interval_seconds = {{trust_pull_interval_seconds}}
 
 # ── 推送到认证系统：**一套身份，所有认证系统共用** ────────────────────────
 # 两个方向不是同一把 CA：client_* 由 CA-I 签（证明"我是 cred"），

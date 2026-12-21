@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.13-alpha] - 2026-12-21
+
+### 跟版：cred 0.11.0-alpha + cred-web 0.9.0-alpha
+
+- `CRED_IMAGE_TAG` → `v0.11.0-alpha`；`CRED_WEB_IMAGE_TAG` → `v0.9.0-alpha`。
+- cred 0.11.0：主动拉取认证系统的信任证书（启动/心跳 revision 变化/周期/手动），落到候选供管理员启用；
+  新增 `[trust].pull_interval_seconds` 与 `POST /api/v1/peers/{name}/trust-anchors/pull`；
+  服务侧上报允许无 SAN 的 CA。
+- cred-web 0.9.0：认证系统页支持「立即拉取证书」与拉取状态；「信任锚」更名为「信任证书」；
+  修复信任证书表格与根密钥摘要区布局；拉取失败改为友好提示。
+- 新增 `CRED_TRUST_PULL_INTERVAL_SECONDS`（默认 300），`wist-cred.toml` 模板与 `init-cred.sh` 落到
+  `trust.pull_interval_seconds`；0 = 关闭后台自动拉取（仍可手动触发）。
+
 ## [0.7.12-alpha] - 2026-12-21
 
 ### 跟版：cred-web 0.8.0-alpha

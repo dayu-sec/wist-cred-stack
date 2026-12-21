@@ -13,7 +13,7 @@
 # 环境（gops 把合并后的系统变量以环境变量注入）：
 #   CRED_IP / WEB_IP / CRED_MAX_TTL_SECONDS / CRED_BREAK_GLASS_TTL_SECONDS /
 #   CRED_OVERLAP_SECONDS / CRED_ONBOARDING_TTL_SECONDS / CRED_PEER_CERT_TTL_SECONDS /
-#   CRED_HEARTBEAT_SECONDS / CRED_ISSUER_ROOT_ROTATE_DAYS
+#   CRED_HEARTBEAT_SECONDS / CRED_TRUST_PULL_INTERVAL_SECONDS / CRED_ISSUER_ROOT_ROTATE_DAYS
 #
 # 本服务**不持凭据明文**：签发的 token 只在创建响应出现一次，库里只有 sha256 摘要。
 # 页面口令也不在这里落盘：它只在栈根密钥文件 `.wist/sec-value.yml`（`cred_web_password`），
@@ -60,6 +60,7 @@ ONBOARDING_TTL="${CRED_ONBOARDING_TTL_SECONDS:-900}"
 PEER_CERT_TTL="${CRED_PEER_CERT_TTL_SECONDS:-7776000}"
 PUSH_TIMEOUT="${CRED_PUSH_TIMEOUT_SECONDS:-10}"
 HEARTBEAT="${CRED_HEARTBEAT_SECONDS:-30}"
+TRUST_PULL_INTERVAL="${CRED_TRUST_PULL_INTERVAL_SECONDS:-300}"
 ISSUER_ROOT_ROTATE_DAYS="${CRED_ISSUER_ROOT_ROTATE_DAYS:-0}"
 # peer 清单不进渲染值：它是 `state/peers.json` 的种子，由 `scripts/gen-pki.sh` 写成
 # `identity/cred/onboarding/<name>/peer.json`，cred 启动时导入一次。
@@ -139,6 +140,7 @@ write_json "${CONFIG_DIR}/wist-cred.value.json" cat <<EOF
   "onboarding_ttl_seconds": ${ONBOARDING_TTL},
   "peer_cert_ttl_seconds": ${PEER_CERT_TTL},
   "heartbeat_seconds": ${HEARTBEAT},
+  "trust_pull_interval_seconds": ${TRUST_PULL_INTERVAL},
   "issuer_root_rotate_days": ${ISSUER_ROOT_ROTATE_DAYS},
   "push_timeout_seconds": ${PUSH_TIMEOUT},
   "peer_dirs": "${CRED_PEER_DIRS:-}"
