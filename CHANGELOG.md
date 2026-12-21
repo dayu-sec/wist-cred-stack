@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.12-alpha] - 2026-12-21
+
+### 跟版：cred-web 0.8.0-alpha
+
+- `CRED_WEB_IMAGE_TAG` → `v0.8.0-alpha`；`CRED_IMAGE_TAG` 保持 `v0.10.6-alpha`。
+- cred-web 0.8.0：新增「信任锚」页与「认证系统」页按系统展开上传的公钥（查看 PEM、启用/停用）；
+  引入 Vitest + Testing Library 前端测试框架。
+
 ## [0.7.11-alpha] - 2026-12-21
 
 ### 跟版：cred 0.10.6-alpha
