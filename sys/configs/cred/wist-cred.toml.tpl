@@ -31,6 +31,8 @@ public_base_url = "{{public_base_url}}"
 [storage]
 # 只存 sha256 摘要；目录由 compose 挂载，可写。
 path = "/wist-cred/state/credentials.db"
+# 安全资源（集合 / 订阅者 / 密文信封）；只存密文，明文不落盘。
+secrets_path = "/wist-cred/state/secrets.json"
 
 [issue]
 digest = "sha256"

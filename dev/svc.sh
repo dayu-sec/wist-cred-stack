@@ -154,6 +154,7 @@ trusted_peers = ["127.0.0.1/32"]
 
 [storage]
 path = "${STATE_DIR}/credentials.db"
+secrets_path = "${STATE_DIR}/secrets.json"
 
 [issue]
 digest = "sha256"
@@ -371,13 +372,20 @@ start_peer() {
     --audience "${PEER_NAME}"
     --issuer wist-cred
     --known-roles "${PEER_ROLES}"
+    --secret-store "${PEER_DIR}/secrets.json"
+    --secret-key "${PEER_DIR}/secret.key"
+    --secret-listen "127.0.0.1:18901"
     --verify-endpoint
   )
   # 接入脚本会落下 `issuer-signing.pub`；有它就开验签（旧接入包没有，先不卡）。
+  # dev 的 PKI 目录里也有 signing.pub（与 cred 的 signing.key 配对）：优先用它，
+  # 这样开发态也能验安全资源/授权记录的签名。
   if [[ -f "${PEER_DIR}/install/issuer-signing.pub" ]]; then
     peer_args+=(--issuer-public-key-file "${PEER_DIR}/install/issuer-signing.pub")
+  elif [[ -f "${PKI_DIR}/signing.pub" ]]; then
+    peer_args+=(--issuer-public-key-file "${PKI_DIR}/signing.pub")
   else
-    note "未找到 issuer-signing.pub：peer 不验授权记录签名（重跑接入命令可补）"
+    note "未找到 signing.pub：peer 不验授权记录签名（重跑接入命令可补）"
   fi
   nohup "${PEER_BIN}" "${peer_args[@]}" >"${PEER_LOG}" 2>&1 &
   echo $! >"${PEER_PID_FILE}"
