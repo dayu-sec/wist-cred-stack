@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.17-alpha] - 2026-12-24
+
+### 跟版：cred 0.13.0-alpha + cred-web 0.11.0-alpha
+
+- `CRED_IMAGE_TAG` → `v0.13.0-alpha`；`CRED_WEB_IMAGE_TAG` → `v0.11.0-alpha`；
+- cred 0.13.0：集合定义表拉取与对账（`GET /api/v1/secret-schemas`、手动/自动拉取、
+  `[secret_schema] allowed_peers` 默认仅接受主订阅者 `wist-center`，待填值/未声明视图）；
+- cred-web 0.11.0：「资源订阅」集合定义面板与按定义创建、「资源管理」待填值占位与未声明提示；
+- 无需新增 stack 配置，定义表来源默认已是 `wist-center`。
+
 ## [0.7.16-alpha] - 2026-12-24
 
 ### 修复
