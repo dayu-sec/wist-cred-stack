@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.16-alpha] - 2026-12-24
+
+### 修复
+
+- 同步 `.env.example` 的 `CRED_IMAGE_TAG` / `CRED_WEB_IMAGE_TAG` 到 `v0.12.0-alpha` / `v0.10.0-alpha`，
+  修复 `dev/tests/env-example-drift.test.sh` 校验失败（0.7.15-alpha 的发布 Verify 阶段因此未通过）。
+
 ## [0.7.15-alpha] - 2026-12-24
 
 ### 跟版：cred 0.12.0-alpha + cred-web 0.10.0-alpha
