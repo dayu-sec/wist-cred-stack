@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.15-alpha] - 2026-12-24
+
+### 跟版：cred 0.12.0-alpha + cred-web 0.10.0-alpha
+
+- `CRED_IMAGE_TAG` → `v0.12.0-alpha`；`CRED_WEB_IMAGE_TAG` → `v0.10.0-alpha`。
+- cred 0.12.0：安全资源托管（资源集合/条目/订阅者固化/X25519 信封加密/公钥心跳自动登记/持久化 outbox 重试与离线补推），
+  `storage.secrets_path` 默认 `state/secrets.json`；
+- cred-web 0.10.0：新增「资源订阅」「资源管理」页（集合与条目管理、按集合展示订阅者公钥、
+  未上报公钥时按心跳状态区分提示）；
+- `sys/configs/cred/wist-cred.toml.tpl` 新增 `storage.secrets_path = "/wist-cred/state/secrets.json"`；
+  `dev/svc.sh` 支持 dev peer 的 secret store / 秘密监听与签名公钥回落。
+
 ## [0.7.14-alpha] - 2026-12-21
 
 ### 跟版：cred-web 0.9.1-alpha
